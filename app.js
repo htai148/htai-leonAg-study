@@ -76,6 +76,14 @@
     return esc(txt).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   }
 
+  function renderMedia(q) {
+    const imgs = Array.isArray(q.images) ? q.images : (q.image ? [q.image] : []);
+    if (!imgs.length) return "";
+    return `<div class="q-media-wrap">${imgs.map((src) =>
+      `<img class="q-media" src="${esc(src)}" alt="Hình minh họa câu hỏi" loading="lazy" onclick="window.open(this.src,'_blank')" />`
+    ).join("")}</div>`;
+  }
+
   function toast(msg) {
     const el = document.getElementById("toast");
     el.textContent = msg;
@@ -495,6 +503,7 @@
                 </div>
               </div>
               <div class="q-prompt">${esc(q.prompt)}</div>
+              ${renderMedia(q)}
               <div class="opt-list">
                 ${(q.options || []).map((o) => {
                   const isCorrect = (q.correctOptionIds || []).includes(o.id);
@@ -598,6 +607,7 @@
                 <button class="btn-ghost" data-rstar="${esc(q.id)}" style="margin-left:auto;${isStar ? "border-color:#f59e0b;color:#f59e0b;" : ""}">${isStar ? "⭐ Đã lưu" : "☆ Lưu câu khó"}</button>
               </div>
               <div class="q-prompt">${esc(q.prompt)}</div>
+              ${renderMedia(q)}
               <div class="opt-list">
                 ${(q.options || []).map((o) => {
                   const ok = !state.reviewHideAns && (q.correctOptionIds || []).includes(o.id);

@@ -508,6 +508,8 @@ button, input, select, textarea { font-family: inherit; }
 .q-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .q-num { font-family: "JetBrains Mono", monospace; font-weight: 700; color: var(--moss); font-size: 0.9rem; }
 .q-prompt { font-size: 0.98rem; font-weight: 500; margin-bottom: 14px; white-space: pre-wrap; }
+.q-media-wrap { margin: 0 0 14px; display: flex; flex-direction: column; gap: 10px; }
+.q-media { max-width: 100%; max-height: 460px; width: auto; object-fit: contain; border-radius: 14px; border: 1px solid var(--sage-border); background: #fff; padding: 6px; cursor: zoom-in; }
 
 .opt-list { display: flex; flex-direction: column; gap: 9px; }
 .opt-btn {

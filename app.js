@@ -347,7 +347,7 @@
             <span class="badge ${ex.category === "real" ? "badge-moss" : "badge-rain"}">${ex.category === "real" ? "🎯 Đề thật" : "📚 Luyện tập"}</span>
             <h3 style="margin:0;">${esc(ex.title)}</h3>
           </div>
-          <p>${esc(ex.description || `${ex.questions.length} câu hỏi trắc nghiệm`)} • <strong>${ex.questions.length} câu</strong> • ${ex.durationMinutes || 60} phút</p>
+          <p><strong>${ex.questions.length} câu</strong> · ${ex.durationMinutes || 60} phút</p>
         </div>
         <div class="exam-actions">
           <button class="btn" data-rev="${idx}">📖 Ôn đáp án</button>

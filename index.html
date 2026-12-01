@@ -3,61 +3,58 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FPT Study Hub — Ôn thi trắc nghiệm cá nhân</title>
+  <title>Góc học của Leon — Ôn Tập &amp; Luyện Thi FE</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='1' y='13' width='14' height='2' fill='%23f3f4f6'/%3E%3Crect x='3' y='7' width='10' height='6' fill='%23f6c85f'/%3E%3Crect x='4' y='6' width='8' height='1' fill='%23f6c85f'/%3E%3Crect x='4' y='4' width='8' height='3' fill='%237c3f1d'/%3E%3Crect x='5' y='3' width='6' height='1' fill='%239a532a'/%3E%3Crect x='4' y='7' width='2' height='2' fill='%237c3f1d'/%3E%3Crect x='8' y='7' width='2' height='3' fill='%237c3f1d'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Sidebar -->
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-logo">F</div>
-        <div>
-          <div class="brand-name">FPT Study Hub</div>
-          <div class="brand-sub">Ôn thi FE • 100% Free</div>
-        </div>
-      </div>
+  <!-- Cozy Sticky Top Navbar (xuannhj style) -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button class="brand-btn" id="brandHome" type="button">
+        <span class="brand-icon" aria-hidden="true">🍮</span>
+        <span class="brand-text">
+          <span class="brand-name">Góc học của Leon</span>
+          <span class="brand-sub">Ôn tập &amp; luyện thi FE</span>
+        </span>
+      </button>
 
-      <nav class="nav">
-        <button class="nav-item active" data-view="dashboard">
-          <span class="nav-ic">🏠</span> Tổng quan
+      <nav class="topnav" aria-label="Điều hướng chính">
+        <button class="nav-pill-btn active" data-view="dashboard">Trang chủ</button>
+        <button class="nav-pill-btn" data-view="mistakes">
+          Sổ tay câu sai
+          <span class="pill-count" id="navMistakeCount">0</span>
         </button>
-        <button class="nav-item" data-view="mistakes">
-          <span class="nav-ic">📕</span> Sổ tay câu sai
-          <span class="nav-pill" id="navMistakeCount">0</span>
+        <button class="nav-pill-btn" data-view="starred">
+          Đã lưu
+          <span class="pill-count" id="navStarCount">0</span>
         </button>
-        <button class="nav-item" data-view="starred">
-          <span class="nav-ic">⭐</span> Câu đã lưu
-          <span class="nav-pill" id="navStarCount">0</span>
-        </button>
-        <button class="nav-item" data-view="import">
-          <span class="nav-ic">➕</span> Thêm môn / Import
-        </button>
+        <button class="nav-pill-btn" data-view="import">Quản lý &amp; Import</button>
       </nav>
 
-      <div class="sidebar-section">
-        <div class="section-label">MÔN HỌC CỦA BẠN</div>
-        <div id="sidebarSubjects" class="subject-nav-list"></div>
+      <div class="topbar-actions">
+        <button id="themeToggle" class="icon-btn" title="Đổi giao diện Sáng / Tối">🌙</button>
       </div>
-
-      <div class="sidebar-footer">
-        <button id="themeToggle" class="btn-ghost full-width">🌙 Chế độ Tối</button>
-      </div>
-    </aside>
-
-    <!-- Main Area -->
-    <div class="main-wrap">
-      <header class="mobile-header">
-        <button id="menuBtn" class="btn-ghost">☰ Menu</button>
-        <span class="mobile-title">FPT Study Hub</span>
-        <button id="themeToggleMobile" class="btn-ghost">🌙</button>
-      </header>
-
-      <main class="main-content" id="mainView">
-        <!-- Rendered dynamically by app.js -->
-      </main>
     </div>
-  </div>
+  </header>
+
+  <main class="container" id="mainView">
+    <!-- Rendered dynamically by app.js -->
+  </main>
+
+  <footer class="cozy-footer">
+    <span>🌿 Góc học tập cá nhân · Lưu tiến độ tự động trên trình duyệt · 100% Miễn phí</span>
+  </footer>
 
   <!-- Toast notification -->
   <div id="toast" class="toast"></div>

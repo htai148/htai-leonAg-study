@@ -94,45 +94,21 @@
   function applyTheme(dark) {
     document.body.classList.toggle("dark", dark);
     saveLS(LS_THEME, dark ? "dark" : "light");
-    const label = dark ? "☀️ Chế độ Sáng" : "🌙 Chế độ Tối";
     const btn = document.getElementById("themeToggle");
-    const btnM = document.getElementById("themeToggleMobile");
-    if (btn) btn.textContent = label;
-    if (btnM) btnM.textContent = dark ? "☀️" : "🌙";
+    if (btn) btn.textContent = dark ? "☀️" : "🌙";
   }
 
   function renderSidebar() {
     document.getElementById("navMistakeCount").textContent = Object.keys(state.mistakes).length;
     document.getElementById("navStarCount").textContent = Object.keys(state.starred).length;
 
-    document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.view === state.view);
-    });
-
-    const list = document.getElementById("sidebarSubjects");
-    const subjects = getAllSubjects();
-    list.innerHTML = subjects.map((s) => {
-      const active = (state.view === "subject" || state.view === "runner" || state.view === "review") && state.subjectId === s.id;
-      const qCount = s.uniqueCount || getUniqueSubjectQuestions(s).length;
-      return `
-        <button class="nav-item ${active ? "active" : ""}" data-subject="${esc(s.id)}">
-          <span class="subj-dot" style="background:${esc(s.color || "#2563eb")}"></span>
-          <span>${esc(s.code)}</span>
-          <span class="nav-pill">${qCount}</span>
-        </button>`;
-    }).join("");
-
-    list.querySelectorAll("[data-subject]").forEach((btn) => {
-      btn.onclick = () => {
-        closeMobileSidebar();
-        openSubject(btn.dataset.subject);
-      };
+    document.querySelectorAll(".nav-pill-btn[data-view]").forEach((btn) => {
+      const isHome = btn.dataset.view === "dashboard" && (state.view === "dashboard" || state.view === "subject" || state.view === "runner" || state.view === "review");
+      btn.classList.toggle("active", isHome || btn.dataset.view === state.view);
     });
   }
 
-  function closeMobileSidebar() {
-    document.getElementById("sidebar").classList.remove("open");
-  }
+  function closeMobileSidebar() {}
 
   function navigate(view) {
     clearTimer();
@@ -251,72 +227,104 @@
     const subjects = getAllSubjects();
     const totalExams = subjects.reduce((s, x) => s + x.exams.length, 0);
     const totalQs = subjects.reduce((s, x) => s + (x.uniqueCount || getUniqueSubjectQuestions(x).length), 0);
+    const mistakeCount = Object.keys(state.mistakes).length;
     const avgScore = state.history.length
       ? Math.round(state.history.reduce((s, h) => s + h.pct, 0) / state.history.length)
       : 0;
+    const goalPct = Math.min(100, Math.round((state.history.length / 5) * 100));
+    const badgeTones = ["badge-moss", "badge-rain", "badge-firefly", "badge-blossom"];
+
+    const headline = mistakeCount > 0
+      ? `Còn ${mistakeCount} câu cần nhớ — ôn nhẹ chút rồi nghỉ nhé 🌿`
+      : `Hôm nay ôn nhẹ 1 đề SWT301, mai tự tin vào phòng thi 🍮`;
 
     root.innerHTML = `
-      <div class="page-header">
-        <div>
-          <h1 class="page-title">Xin chào! Sẵn sàng ôn thi FE chưa?</h1>
-          <p class="page-sub">Toàn bộ tiến độ, điểm thi thử và bộ đề tự thêm được lưu an toàn ngay trên trình duyệt của bạn.</p>
+      <section class="hero-grid">
+        <div class="cozy-card hero-main">
+          <div>
+            <h1 class="hero-title">${headline}</h1>
+            <p class="hero-sub">${totalQs.toLocaleString("vi-VN")} câu hỏi duy nhất · ${totalExams} bộ đề sẵn sàng · Lưu tiến độ tự động</p>
+          </div>
+
+          <div class="mini-stats-row">
+            <span class="mini-pill">📚 <span class="mono">${totalExams}</span> bộ đề</span>
+            <span class="mini-pill">✅ Điểm TB <span class="mono">${avgScore}%</span></span>
+            <span class="mini-pill">📕 <span class="mono">${mistakeCount}</span> câu sai</span>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" id="heroStartBtn">▶ Bắt đầu ôn ngay</button>
+            <button class="btn" id="heroMistakeBtn">📕 Sổ tay câu sai</button>
+            <button class="btn" id="dashImportBtn" title="Thêm môn học hoặc Import đề">➕ Thêm môn</button>
+          </div>
         </div>
-        <button class="btn btn-primary" id="dashImportBtn">➕ Thêm môn / Import đề</button>
+
+        <div class="cozy-card firefly-card">
+          <div class="firefly-dots">
+            <span class="firefly-dot" style="top:18%;right:16%;animation-delay:0s;"></span>
+            <span class="firefly-dot" style="top:46%;right:28%;animation-delay:1.1s;width:6px;height:6px;"></span>
+            <span class="firefly-dot" style="bottom:22%;right:12%;animation-delay:2.2s;"></span>
+          </div>
+          <div class="firefly-head">
+            <span class="badge badge-firefly">✨ Hũ đom đóm ôn thi</span>
+            <span class="mono" style="font-size:0.78rem;color:var(--ink-soft);">${state.history.length}/5 lượt</span>
+          </div>
+          <div>
+            <div class="firefly-num mono">${state.history.length} <span style="font-size:0.9rem;font-weight:600;color:var(--ink-soft);">đề đã luyện</span></div>
+            <div style="font-size:0.82rem;color:var(--ink-soft);margin-top:4px;">Mỗi đề hoàn thành thêm 1 ánh đom đóm nhỏ 🌟</div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${goalPct}%;"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="section-bar">
+        <h2 class="section-title">Môn học của bạn (${subjects.length})</h2>
       </div>
 
-      <div class="grid-4">
-        <div class="card">
-          <div class="stat-label">Tổng số câu hỏi</div>
-          <div class="stat-value">${totalQs}</div>
-        </div>
-        <div class="card">
-          <div class="stat-label">Bộ đề hiện có</div>
-          <div class="stat-value">${totalExams}</div>
-        </div>
-        <div class="card">
-          <div class="stat-label">Điểm TB (${state.history.length} lượt)</div>
-          <div class="stat-value">${avgScore}%</div>
-        </div>
-        <div class="card">
-          <div class="stat-label">Câu cần ôn lại</div>
-          <div class="stat-value">${Object.keys(state.mistakes).length}</div>
-        </div>
-      </div>
-
-      <h2 style="font-size:1.1rem;margin:0 0 14px;">Danh sách môn học</h2>
       <div class="grid-2" id="subjectCards">
-        ${subjects.map((s) => {
+        ${subjects.map((s, idx) => {
           const qc = s.uniqueCount || getUniqueSubjectQuestions(s).length;
+          const tone = badgeTones[idx % badgeTones.length];
           return `
-            <div class="card subject-card" data-open-subj="${esc(s.id)}">
-              <div class="subject-code-row">
-                <span class="badge" style="background:${esc(s.color || "#2563eb")}20;color:${esc(s.color || "#2563eb")}">${esc(s.code)}</span>
+            <div class="subject-card" data-open-subj="${esc(s.id)}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <span class="badge ${tone} mono">${esc(s.code)}</span>
                 <span class="badge badge-muted">${esc(s.semester || "Tự chọn")}</span>
               </div>
-              <h3 style="margin:0;font-size:1.12rem;">${esc(s.name)}</h3>
-              <p style="margin:0;font-size:0.86rem;color:var(--muted);flex:1;">${esc(s.description || "")}</p>
-              <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border);font-size:0.84rem;color:var(--muted);">
-                <span><strong>${s.exams.length}</strong> bộ đề • <strong>${qc}</strong> câu</span>
-                <span style="color:var(--accent);font-weight:600;">Vào học →</span>
+              <h3 style="margin:0;font-size:1.12rem;font-weight:700;">${esc(s.name)}</h3>
+              <p style="margin:0;font-size:0.86rem;color:var(--ink-soft);flex:1;">${esc(s.description || "")}</p>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--sage-border);font-size:0.84rem;color:var(--ink-soft);">
+                <span><strong class="mono">${s.exams.length}</strong> bộ đề · <strong class="mono">${qc}</strong> câu</span>
+                <span style="color:var(--moss);font-weight:700;">Vào ôn →</span>
               </div>
             </div>`;
         }).join("")}
       </div>
 
       ${state.history.length ? `
-        <h2 style="font-size:1.1rem;margin:28px 0 12px;">Lịch sử thi thử gần đây</h2>
-        <div class="card" style="padding:0;overflow:hidden;">
+        <div class="section-bar" style="margin-top:28px;">
+          <h2 class="section-title">Lịch sử luyện đề gần đây</h2>
+        </div>
+        <div class="cozy-card" style="padding:0;overflow:hidden;">
           ${state.history.slice(0, 6).map((h) => `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--border);font-size:0.88rem;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 20px;border-bottom:1px solid var(--sage-border);font-size:0.88rem;">
               <div>
-                <strong>[${esc(h.subjectCode)}]</strong> ${esc(h.examTitle)}
-                <div style="font-size:0.78rem;color:var(--muted);">${esc(h.date)}</div>
+                <span class="badge badge-moss mono" style="margin-right:6px;">${esc(h.subjectCode)}</span>
+                <strong>${esc(h.examTitle)}</strong>
+                <div style="font-size:0.78rem;color:var(--ink-soft);margin-top:2px;">${esc(h.date)}</div>
               </div>
-              <span class="badge" style="${h.pct >= 70 ? "background:var(--ok-bg);color:var(--ok-text);" : "background:var(--err-bg);color:var(--err-text);"}">${h.score}/${h.total} (${h.pct}%)</span>
+              <span class="badge mono ${h.pct >= 70 ? "badge-moss" : "badge-blossom"}">${h.score}/${h.total} (${h.pct}%)</span>
             </div>`).join("")}
         </div>` : ""}
     `;
 
+    document.getElementById("heroStartBtn").onclick = () => {
+      if (subjects.length) openSubject(subjects[0].id);
+      else navigate("import");
+    };
+    document.getElementById("heroMistakeBtn").onclick = () => navigate("mistakes");
     document.getElementById("dashImportBtn").onclick = () => navigate("import");
     root.querySelectorAll("[data-open-subj]").forEach((el) => {
       el.onclick = () => openSubject(el.dataset.openSubj);
@@ -866,15 +874,11 @@
   }
 
   // Init listeners
-  document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
+  document.querySelectorAll(".nav-pill-btn[data-view]").forEach((btn) => {
     btn.onclick = () => navigate(btn.dataset.view);
   });
-  document.getElementById("menuBtn").onclick = () => {
-    document.getElementById("sidebar").classList.toggle("open");
-  };
-  const toggleTheme = () => applyTheme(!document.body.classList.contains("dark"));
-  document.getElementById("themeToggle").onclick = toggleTheme;
-  document.getElementById("themeToggleMobile").onclick = toggleTheme;
+  document.getElementById("brandHome").onclick = () => navigate("dashboard");
+  document.getElementById("themeToggle").onclick = () => applyTheme(!document.body.classList.contains("dark"));
 
   applyTheme(loadLS(LS_THEME, "light") === "dark");
   render();

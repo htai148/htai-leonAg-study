@@ -336,6 +336,24 @@
     if (!subj) return navigate("dashboard");
 
     const allSubjQs = getUniqueSubjectQuestions(subj);
+    const indexedExams = subj.exams.map((ex, idx) => ({ ex, idx }));
+    const realExams = indexedExams.filter(({ ex }) => ex.category === "real");
+    const practiceExams = indexedExams.filter(({ ex }) => ex.category !== "real");
+
+    const renderExamRow = ({ ex, idx }) => `
+      <div class="exam-row">
+        <div class="exam-info">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+            <span class="badge ${ex.category === "real" ? "badge-moss" : "badge-rain"}">${ex.category === "real" ? "🎯 Đề thật" : "📚 Luyện tập"}</span>
+            <h3 style="margin:0;">${esc(ex.title)}</h3>
+          </div>
+          <p>${esc(ex.description || `${ex.questions.length} câu hỏi trắc nghiệm`)} • <strong>${ex.questions.length} câu</strong> • ${ex.durationMinutes || 60} phút</p>
+        </div>
+        <div class="exam-actions">
+          <button class="btn" data-rev="${idx}">📖 Ôn đáp án</button>
+          <button class="btn btn-primary" data-run="${idx}">⏱️ Thi thử</button>
+        </div>
+      </div>`;
 
     root.innerHTML = `
       <div class="page-header">
@@ -350,18 +368,20 @@
         </div>
       </div>
 
-      <div id="examList">
-        ${subj.exams.map((ex, idx) => `
-          <div class="exam-row">
-            <div class="exam-info">
-              <h3>${esc(ex.title)}</h3>
-              <p>${esc(ex.description || `${ex.questions.length} câu hỏi trắc nghiệm`)} • <strong>${ex.questions.length} câu</strong> • ${ex.durationMinutes || 60} phút</p>
-            </div>
-            <div class="exam-actions">
-              <button class="btn" data-rev="${idx}">📖 Ôn đáp án</button>
-              <button class="btn btn-primary" data-run="${idx}">⏱️ Thi thử</button>
-            </div>
-          </div>`).join("")}
+      <div class="section-bar" style="margin-top:8px;">
+        <h2 class="section-title">🎯 Đề Thi Thật (${realExams.length})</h2>
+        <span class="badge badge-moss">Đề thi chính thức các kỳ trước</span>
+      </div>
+      <div id="realExamList" style="margin-bottom:26px;">
+        ${realExams.length ? realExams.map(renderExamRow).join("") : `<div class="cozy-card" style="color:var(--ink-soft);font-size:0.9rem;">Chưa có đề thi thật cho môn này. Bạn có thể tự thêm qua mục <strong>Quản lý &amp; Import</strong> hoặc gửi folder ảnh chụp cho trợ lý!</div>`}
+      </div>
+
+      <div class="section-bar">
+        <h2 class="section-title">📚 Đề Luyện Tập &amp; Nguồn Tham Khảo (${practiceExams.length})</h2>
+        <span class="badge badge-rain">Rào câu lạ &amp; đối chiếu nguồn công khai</span>
+      </div>
+      <div id="practiceExamList">
+        ${practiceExams.length ? practiceExams.map(renderExamRow).join("") : `<div class="cozy-card" style="color:var(--ink-soft);font-size:0.9rem;">Chưa có đề luyện tập nào.</div>`}
       </div>
     `;
 

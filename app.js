@@ -468,7 +468,61 @@
 
   function renderGuide(root) {
     const g = state.guide;
+    const subj = getSubject(state.subjectId);
     if (!g) return openSubject(state.subjectId);
+    const quizQs = g.quiz && Array.isArray(g.quiz.questions) ? g.quiz.questions : [];
+    if (!g._quizAnswers) g._quizAnswers = {};
+
+    const renderInlineQuiz = () => {
+      if (!quizQs.length) return "";
+      let done = 0, ok = 0;
+      quizQs.forEach((q) => {
+        if (g._quizAnswers[q.id]) {
+          done++;
+          if ((q.correctOptionIds || []).includes(g._quizAnswers[q.id])) ok++;
+        }
+      });
+      const pct = done ? Math.round((ok / done) * 100) : 0;
+      const grade10 = quizQs.length ? ((ok / quizQs.length) * 10).toFixed(1) : "0.0";
+
+      return `
+        <section id="guideQuizSection" style="margin-top:28px;">
+          <div class="section-bar">
+            <h2 class="section-title">📝 ${esc(g.quiz.title || "Kiểm tra nhanh sau bài đọc")} (${quizQs.length} câu)</h2>
+            <div class="exam-actions">
+              <span class="badge badge-moss mono">Đúng ${ok}/${done} (${pct}%) · Thang 10: ${grade10}</span>
+              <button class="btn" id="btnGuideQuizReset">🔄 Làm lại</button>
+              <button class="btn btn-primary" id="btnGuideQuizFull">⏱️ Thi tính giờ (${g.quiz.durationMinutes || 30}p)</button>
+            </div>
+          </div>
+          ${quizQs.map((q, idx) => {
+            const chosen = g._quizAnswers[q.id];
+            const isStar = Boolean(state.starred[q.id]);
+            return `
+              <article class="q-card">
+                <div class="q-head">
+                  <span class="q-num">Câu ${idx + 1}</span>
+                  <button class="btn-ghost" data-gqstar="${idx}" style="margin-left:auto;${isStar ? "border-color:var(--firefly);color:var(--firefly);" : ""}">${isStar ? "⭐ Đã lưu" : "☆ Lưu"}</button>
+                </div>
+                <div class="q-prompt">${esc(q.prompt)}</div>
+                ${renderMedia(q)}
+                <div class="opt-list">
+                  ${(q.options || []).map((o) => {
+                    const isCorrect = (q.correctOptionIds || []).includes(o.id);
+                    let cls = "opt-btn";
+                    if (chosen) {
+                      if (isCorrect) cls += " correct";
+                      else if (chosen === o.id) cls += " wrong";
+                    }
+                    return `<button class="${cls}" data-gqid="${esc(q.id)}" data-goid="${esc(o.id)}"><strong>${esc(o.id)}.</strong> ${esc(o.text)}</button>`;
+                  }).join("")}
+                </div>
+                ${chosen && q.explanation ? `<div class="exp-box">💡 ${formatExp(q.explanation)}</div>` : ""}
+              </article>`;
+          }).join("")}
+        </section>`;
+    };
+
     root.innerHTML = `
       <div class="page-header">
         <div>
@@ -477,15 +531,54 @@
           <p class="page-sub">${esc(g.summary || "")}</p>
         </div>
         <div class="exam-actions">
+          ${quizQs.length ? `<button class="btn btn-primary" id="btnJumpQuiz">📝 Xuống làm kiểm tra (${quizQs.length} câu)</button>` : ""}
           <button class="btn" id="btnGuidePrint">🖨️ In / Lưu PDF</button>
         </div>
       </div>
       <article class="cozy-card guide-body">
         ${g.html}
       </article>
+      ${renderInlineQuiz()}
     `;
+
     document.getElementById("btnGuideBack").onclick = () => openSubject(state.subjectId);
     document.getElementById("btnGuidePrint").onclick = () => window.print();
+    const jumpBtn = document.getElementById("btnJumpQuiz");
+    if (jumpBtn) jumpBtn.onclick = () => document.getElementById("guideQuizSection")?.scrollIntoView({ behavior: "smooth" });
+
+    const resetBtn = document.getElementById("btnGuideQuizReset");
+    if (resetBtn) resetBtn.onclick = () => { g._quizAnswers = {}; render(); };
+
+    const fullBtn = document.getElementById("btnGuideQuizFull");
+    if (fullBtn) {
+      fullBtn.onclick = () => startExam(state.subjectId, {
+        id: g.id + "-exam",
+        title: g.quiz.title || g.title,
+        durationMinutes: g.quiz.durationMinutes || 30,
+        questions: quizQs,
+      }, false);
+    }
+
+    root.querySelectorAll("[data-gqstar]").forEach((b) => {
+      b.onclick = () => {
+        toggleStar(quizQs[Number(b.dataset.gqstar)], subj ? subj.code : "");
+        render();
+      };
+    });
+
+    root.querySelectorAll(".opt-btn[data-gqid]").forEach((b) => {
+      b.onclick = () => {
+        const qid = b.dataset.gqid;
+        const oid = b.dataset.goid;
+        if (g._quizAnswers[qid]) return;
+        g._quizAnswers[qid] = oid;
+        const q = quizQs.find((x) => x.id === qid);
+        if (q && !(q.correctOptionIds || []).includes(oid)) {
+          recordMistake(q, subj ? subj.code : "");
+        }
+        render();
+      };
+    });
   }
 
   function renderRunner(root) {

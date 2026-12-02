@@ -508,8 +508,25 @@ button, input, select, textarea { font-family: inherit; }
 .q-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .q-num { font-family: "JetBrains Mono", monospace; font-weight: 700; color: var(--moss); font-size: 0.9rem; }
 .q-prompt { font-size: 0.98rem; font-weight: 500; margin-bottom: 14px; white-space: pre-wrap; }
+.q-vi { font-size: 0.88rem; color: var(--ink-soft); background: var(--mist); border: 1px solid var(--sage-border); border-radius: 12px; padding: 9px 13px; margin: -6px 0 12px; }
+.q-code { margin: 0 0 14px; padding: 13px 16px; border-radius: 14px; background: var(--mist-deep); border: 1px solid var(--sage-border); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.86rem; overflow-x: auto; line-height: 1.5; color: var(--ink); }
 .q-media-wrap { margin: 0 0 14px; display: flex; flex-direction: column; gap: 10px; }
 .q-media { max-width: 100%; max-height: 460px; width: auto; object-fit: contain; border-radius: 14px; border: 1px solid var(--sage-border); background: #fff; padding: 6px; cursor: zoom-in; }
+
+/* Study Guide Prose Viewer */
+.guide-body { font-size: 0.95rem; line-height: 1.7; }
+.guide-body h2 { margin: 26px 0 10px; font-size: 1.2rem; color: var(--moss); border-bottom: 1px solid var(--sage-border); padding-bottom: 6px; }
+.guide-body h3 { margin: 18px 0 8px; font-size: 1.02rem; }
+.guide-body pre { padding: 14px 16px; border-radius: 14px; background: var(--mist-deep); border: 1px solid var(--sage-border); font-family: "JetBrains Mono", monospace; font-size: 0.84rem; overflow-x: auto; line-height: 1.5; }
+.guide-body code { font-family: "JetBrains Mono", monospace; font-size: 0.85em; background: var(--mist-deep); padding: 1px 6px; border-radius: 6px; }
+.guide-body pre code { background: transparent; padding: 0; }
+.guide-body table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 0.88rem; overflow-x: auto; display: block; }
+.guide-body th, .guide-body td { border: 1px solid var(--sage-border); padding: 9px 12px; text-align: left; vertical-align: top; }
+.guide-body th { background: var(--sage-tint); font-weight: 700; }
+.guide-callout { margin: 14px 0; padding: 13px 16px; border-radius: 14px; border: 1px solid var(--sage-border); background: var(--mist); font-size: 0.9rem; }
+.guide-callout.warn { background: var(--firefly-soft); border-color: rgba(215, 168, 59, 0.4); }
+.guide-callout.imp { background: var(--blossom-soft); border-color: rgba(201, 118, 139, 0.35); }
+.guide-callout.note { background: var(--rain-soft); border-color: rgba(92, 148, 156, 0.35); }
 
 .opt-list { display: flex; flex-direction: column; gap: 9px; }
 .opt-btn {

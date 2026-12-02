@@ -6,9 +6,10 @@
   const LS_THEME = "fpt_hub_theme_v1";
 
   const state = {
-    view: "dashboard", // dashboard | subject | runner | review | mistakes | starred | import
+    view: "dashboard", // dashboard | subject | runner | review | guide | mistakes | starred | import
     subjectId: null,
     exam: null, // active exam object
+    guide: null, // active study guide object
     runner: null, // { questions, answers, flagged, instantCheck, submitted, secondsLeft, timerId }
     reviewHideAns: false,
     searchQuery: "",
@@ -73,15 +74,22 @@
   }
 
   function formatExp(txt) {
-    return esc(txt).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    return esc(txt)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>");
   }
 
   function renderMedia(q) {
+    let out = "";
+    if (q.vi) out += `<div class="q-vi">🇻🇳 ${esc(q.vi)}</div>`;
+    if (q.code) out += `<pre class="q-code"><code>${esc(q.code)}</code></pre>`;
     const imgs = Array.isArray(q.images) ? q.images : (q.image ? [q.image] : []);
-    if (!imgs.length) return "";
-    return `<div class="q-media-wrap">${imgs.map((src) =>
-      `<img class="q-media" src="${esc(src)}" alt="Hình minh họa câu hỏi" loading="lazy" onclick="window.open(this.src,'_blank')" />`
-    ).join("")}</div>`;
+    if (imgs.length) {
+      out += `<div class="q-media-wrap">${imgs.map((src) =>
+        `<img class="q-media" src="${esc(src)}" alt="Hình minh họa câu hỏi" loading="lazy" onclick="window.open(this.src,'_blank')" />`
+      ).join("")}</div>`;
+    }
+    return out;
   }
 
   function toast(msg) {
@@ -111,7 +119,7 @@
     document.getElementById("navStarCount").textContent = Object.keys(state.starred).length;
 
     document.querySelectorAll(".nav-pill-btn[data-view]").forEach((btn) => {
-      const isHome = btn.dataset.view === "dashboard" && (state.view === "dashboard" || state.view === "subject" || state.view === "runner" || state.view === "review");
+      const isHome = btn.dataset.view === "dashboard" && (state.view === "dashboard" || state.view === "subject" || state.view === "runner" || state.view === "review" || state.view === "guide");
       btn.classList.toggle("active", isHome || btn.dataset.view === state.view);
     });
   }
@@ -171,6 +179,15 @@
     state.reviewHideAns = false;
     state.searchQuery = "";
     state.view = "review";
+    render();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function openGuide(subjectId, guide) {
+    clearTimer();
+    state.subjectId = subjectId;
+    state.guide = guide;
+    state.view = "guide";
     render();
     window.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -347,6 +364,7 @@
     const indexedExams = subj.exams.map((ex, idx) => ({ ex, idx }));
     const realExams = indexedExams.filter(({ ex }) => ex.category === "real");
     const practiceExams = indexedExams.filter(({ ex }) => ex.category !== "real");
+    const guides = Array.isArray(subj.guides) ? subj.guides : [];
 
     const renderExamRow = ({ ex, idx }) => `
       <div class="exam-row">
@@ -375,6 +393,27 @@
           <button class="btn" id="btnReviewAll">📖 Xem toàn bộ (${allSubjQs.length} câu)</button>
         </div>
       </div>
+
+      ${guides.length ? `
+        <div class="section-bar" style="margin-top:8px;">
+          <h2 class="section-title">📖 Tài liệu &amp; Hệ thống kiến thức (${guides.length})</h2>
+          <span class="badge badge-firefly">Tóm tắt song ngữ theo Module</span>
+        </div>
+        <div id="guideList" style="margin-bottom:26px;">
+          ${guides.map((g, gi) => `
+            <div class="exam-row">
+              <div class="exam-info">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+                  <span class="badge badge-firefly">${esc(g.badge || "📖 Lý thuyết")}</span>
+                  <h3 style="margin:0;">${esc(g.title)}</h3>
+                </div>
+                <p>${esc(g.summary || "")}</p>
+              </div>
+              <div class="exam-actions">
+                <button class="btn btn-primary" data-guide="${gi}">📖 Đọc tài liệu</button>
+              </div>
+            </div>`).join("")}
+        </div>` : ""}
 
       <div class="section-bar" style="margin-top:8px;">
         <h2 class="section-title">🎯 Đề Thi Thật (${realExams.length})</h2>
@@ -422,6 +461,31 @@
     root.querySelectorAll("[data-run]").forEach((b) => {
       b.onclick = () => startExam(subj.id, subj.exams[Number(b.dataset.run)], true);
     });
+    root.querySelectorAll("[data-guide]").forEach((b) => {
+      b.onclick = () => openGuide(subj.id, guides[Number(b.dataset.guide)]);
+    });
+  }
+
+  function renderGuide(root) {
+    const g = state.guide;
+    if (!g) return openSubject(state.subjectId);
+    root.innerHTML = `
+      <div class="page-header">
+        <div>
+          <button class="btn-ghost" id="btnGuideBack" style="margin-bottom:8px;">← Quay lại môn</button>
+          <h1 class="page-title">${esc(g.title)}</h1>
+          <p class="page-sub">${esc(g.summary || "")}</p>
+        </div>
+        <div class="exam-actions">
+          <button class="btn" id="btnGuidePrint">🖨️ In / Lưu PDF</button>
+        </div>
+      </div>
+      <article class="cozy-card guide-body">
+        ${g.html}
+      </article>
+    `;
+    document.getElementById("btnGuideBack").onclick = () => openSubject(state.subjectId);
+    document.getElementById("btnGuidePrint").onclick = () => window.print();
   }
 
   function renderRunner(root) {
@@ -898,6 +962,7 @@
     else if (state.view === "subject") renderSubject(root);
     else if (state.view === "runner") renderRunner(root);
     else if (state.view === "review") renderReview(root);
+    else if (state.view === "guide") renderGuide(root);
     else if (state.view === "mistakes") renderSavedCollection(root, "mistakes");
     else if (state.view === "starred") renderSavedCollection(root, "starred");
     else if (state.view === "import") renderImport(root);

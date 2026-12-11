@@ -4,6 +4,10 @@
   const LS_STARRED = "fpt_hub_starred_v1";
   const LS_HISTORY = "fpt_hub_history_v1";
   const LS_THEME = "fpt_hub_theme_v1";
+  const LS_STREAK = "fpt_hub_streak_v1";
+
+  const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100];
+  const MAX_FREEZES = 3;
 
   const state = {
     view: "dashboard", // dashboard | subject | runner | review | guide | mistakes | starred | import
@@ -17,6 +21,16 @@
     mistakes: loadLS(LS_MISTAKES, {}), // qid -> question snapshot
     starred: loadLS(LS_STARRED, {}),   // qid -> question snapshot
     history: loadLS(LS_HISTORY, []),   // [{ date, subjectCode, examTitle, score, total, pct }]
+    streak: loadLS(LS_STREAK, {
+      current: 0,
+      best: 0,
+      lastVisit: null,
+      visitedDates: [],
+      frozenDates: [],
+      freezes: 0,
+      totalVisits: 0,
+      lastEvent: null,
+    }),
   };
 
   function loadLS(key, fallback) {
@@ -92,12 +106,328 @@
     return out;
   }
 
-  function toast(msg) {
+  function toast(msg, duration = 2600) {
     const el = document.getElementById("toast");
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    toast._t = setTimeout(() => el.classList.remove("show"), duration);
+  }
+
+  // ---- DAILY STREAK ENGINE ----
+  function localDateKey(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function parseLocalDate(key) {
+    const [y, m, d] = String(key).split("-").map(Number);
+    return new Date(y, (m || 1) - 1, d || 1);
+  }
+
+  function addDays(dateObj, delta) {
+    const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+    d.setDate(d.getDate() + delta);
+    return d;
+  }
+
+  function diffDays(fromKey, toKey) {
+    const a = parseLocalDate(fromKey);
+    const b = parseLocalDate(toKey);
+    return Math.round((b - a) / 86400000);
+  }
+
+  function fmtDateVN(key) {
+    const [y, m, d] = String(key).split("-");
+    return `${d}/${m}/${y}`;
+  }
+
+  function recordDailyVisit() {
+    const s = state.streak || {};
+    if (!Array.isArray(s.visitedDates)) s.visitedDates = [];
+    if (!Array.isArray(s.frozenDates)) s.frozenDates = [];
+    if (typeof s.freezes !== "number") s.freezes = 0;
+
+    const today = localDateKey();
+    if (s.lastVisit === today) {
+      state.streak = s;
+      return null;
+    }
+
+    let toastMsg = null;
+    let freezeEarned = false;
+
+    if (!s.lastVisit) {
+      s.current = 1;
+      s.best = Math.max(s.best || 0, 1);
+      s.lastEvent = { type: "first", date: today, prevStreak: 0, freezeEarned: false, dismissed: false };
+      toastMsg = "🔥 Đã điểm danh ngày đầu tiên! Bắt đầu chuỗi học tập nhé Leon!";
+    } else {
+      const gap = diffDays(s.lastVisit, today);
+      if (gap === 1) {
+        s.current = (s.current || 0) + 1;
+        s.best = Math.max(s.best || 0, s.current);
+        if (s.current % 7 === 0 && s.freezes < MAX_FREEZES) {
+          s.freezes += 1;
+          freezeEarned = true;
+        }
+        const isMilestone = STREAK_MILESTONES.includes(s.current);
+        s.lastEvent = {
+          type: isMilestone ? "milestone" : "continued",
+          date: today,
+          prevStreak: s.current - 1,
+          milestone: isMilestone ? s.current : null,
+          freezeEarned,
+          dismissed: false,
+        };
+        if (isMilestone) {
+          toastMsg = freezeEarned
+            ? `🎉 Cột mốc ${s.current} ngày liên tiếp! Tặng +1 Khiên bảo vệ chuỗi 🛡️`
+            : `🎉 Chúc mừng cột mốc ${s.current} ngày liên tiếp! Giữ phong độ nhé 🔥`;
+        } else {
+          toastMsg = `🔥 Điểm danh thành công! Chuỗi ${s.current} ngày liên tiếp!`;
+        }
+      } else if (gap === 2 && s.freezes > 0) {
+        const missedKey = localDateKey(addDays(parseLocalDate(today), -1));
+        s.freezes -= 1;
+        if (!s.frozenDates.includes(missedKey)) s.frozenDates.push(missedKey);
+        s.frozenDates = s.frozenDates.slice(-90);
+        s.current = (s.current || 0) + 1;
+        s.best = Math.max(s.best || 0, s.current);
+        if (s.current % 7 === 0 && s.freezes < MAX_FREEZES) {
+          s.freezes += 1;
+          freezeEarned = true;
+        }
+        s.lastEvent = {
+          type: "frozen",
+          date: today,
+          missedDate: missedKey,
+          prevStreak: s.current - 1,
+          freezeEarned,
+          dismissed: false,
+        };
+        toastMsg = `🛡️ Khiên bảo vệ đã cứu chuỗi hôm qua! Bạn vẫn giữ vững ${s.current} ngày liên tiếp!`;
+      } else if (gap > 1) {
+        const prev = s.current || 0;
+        s.current = 1;
+        s.best = Math.max(s.best || 0, 1);
+        s.lastEvent = {
+          type: "broken",
+          date: today,
+          prevStreak: prev,
+          missedDays: gap - 1,
+          freezeEarned: false,
+          dismissed: false,
+        };
+        toastMsg = `🌱 Chào mừng trở lại! Bắt đầu lại chuỗi 1 ngày mới nhé Leon!`;
+      } else {
+        // Clock moved backwards — keep current streak safe
+        s.current = Math.max(s.current || 1, 1);
+        s.best = Math.max(s.best || 1, s.current);
+      }
+    }
+
+    if (!s.visitedDates.includes(today)) s.visitedDates.push(today);
+    s.visitedDates = s.visitedDates.slice(-365);
+    s.totalVisits = s.visitedDates.length;
+    s.lastVisit = today;
+    state.streak = s;
+    saveLS(LS_STREAK, s);
+    return toastMsg;
+  }
+
+  function getNextMilestone(cur) {
+    return STREAK_MILESTONES.find((m) => m > cur) || (Math.ceil((cur + 1) / 30) * 30);
+  }
+
+  function daysToNextFreeze(cur) {
+    const rem = 7 - (cur % 7);
+    return rem === 0 ? 7 : rem;
+  }
+
+  function renderWeekStrip() {
+    const s = state.streak;
+    const visited = new Set(s.visitedDates || []);
+    const frozen = new Set(s.frozenDates || []);
+    const now = new Date();
+    const todayKey = localDateKey(now);
+    // Monday-based current week (T2..CN)
+    const dow = (now.getDay() + 6) % 7; // 0=Mon .. 6=Sun
+    const monday = addDays(now, -dow);
+    const labels = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+
+    return `
+      <div class="week-strip" aria-label="Chuỗi 7 ngày tuần này">
+        ${labels.map((lb, idx) => {
+          const d = addDays(monday, idx);
+          const key = localDateKey(d);
+          const isToday = key === todayKey;
+          const isVisited = visited.has(key);
+          const isFrozen = frozen.has(key);
+          const isFuture = key > todayKey;
+          let cls = "week-day";
+          let icon = "·";
+          let statusTxt = "Chưa học";
+          if (isVisited) { cls += " is-done"; icon = "🔥"; statusTxt = "Đã điểm danh"; }
+          else if (isFrozen) { cls += " is-frozen"; icon = "🛡️"; statusTxt = "Bảo vệ bằng Khiên"; }
+          else if (isFuture) { cls += " is-future"; icon = ""; statusTxt = "Sắp tới"; }
+          if (isToday) cls += " is-today";
+          return `
+            <div class="${cls}" title="${lb} (${fmtDateVN(key)}): ${statusTxt}">
+              <span class="week-dot">${icon}</span>
+              <span class="week-lbl">${lb}</span>
+            </div>`;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  function renderStreakBanner() {
+    const s = state.streak;
+    const ev = s.lastEvent;
+    const today = localDateKey();
+    if (!ev || ev.date !== today || ev.dismissed) return "";
+
+    const nextM = getNextMilestone(s.current);
+    const toFreeze = daysToNextFreeze(s.current);
+    let tone = "is-moss";
+    let icon = "🔥";
+    let title = `Điểm danh ngày ${s.current} thành công!`;
+    let desc = `Còn ${nextM - s.current} ngày nữa chạm mốc ${nextM} ngày · ${s.freezes < MAX_FREEZES ? `còn ${toFreeze} ngày nhận Khiên bảo vệ 🛡️` : `đã đầy ${MAX_FREEZES}/${MAX_FREEZES} Khiên bảo vệ 🛡️`}.`;
+
+    if (ev.type === "milestone") {
+      tone = "is-firefly";
+      icon = "🎉";
+      title = `Chúc mừng cột mốc ${ev.milestone} ngày liên tiếp!`;
+      desc = ev.freezeEarned
+        ? `Tuyệt đỉnh! Bạn vừa được thưởng +1 Khiên bảo vệ chuỗi (hiện có ${s.freezes}/${MAX_FREEZES} 🛡️).`
+        : `Phong độ cực kỳ ổn định! Tiếp tục tiến tới mốc ${nextM} ngày nhé!`;
+    } else if (ev.type === "frozen") {
+      tone = "is-rain";
+      icon = "🛡️";
+      title = `Khiên bảo vệ đã cứu chuỗi ${s.current} ngày của bạn!`;
+      desc = `Hôm qua (${fmtDateVN(ev.missedDate)}) bạn lỡ nghỉ nên 1 Khiên đã tự kích hoạt (còn ${s.freezes} 🛡️). Hôm nay giữ lửa tiếp nhé!`;
+    } else if (ev.type === "broken") {
+      tone = "is-blossom";
+      icon = "🌱";
+      title = ev.prevStreak > 1
+        ? `Chuỗi ${ev.prevStreak} ngày vừa tạm dừng (${ev.missedDays} ngày nghỉ)`
+        : `Chào mừng bạn quay lại góc học tập!`;
+      desc = `Không sao cả — hôm nay đã điểm danh ngày 1 rồi! Duy trì 7 ngày liên tiếp để nhận Khiên bảo vệ 🛡️ cho lần sau nhé.`;
+    } else if (ev.type === "first") {
+      tone = "is-moss";
+      icon = "✨";
+      title = `Đã kích hoạt chuỗi ngày học tập! (Ngày 1)`;
+      desc = `Mỗi ngày mở web là tự động điểm danh · Đạt 7 ngày liên tiếp sẽ được tặng Khiên bảo vệ chuỗi 🛡️.`;
+    }
+
+    return `
+      <div class="streak-banner ${tone}" id="streakBanner">
+        <div class="streak-banner-icon" aria-hidden="true">${icon}</div>
+        <div class="streak-banner-text">
+          <div class="streak-banner-title">${title}</div>
+          <div class="streak-banner-desc">${desc}</div>
+        </div>
+        <div class="streak-banner-actions">
+          <button class="btn btn-sm" id="bannerOpenStreakBtn" type="button">Lịch 28 ngày</button>
+          <button class="icon-btn streak-dismiss-btn" id="dismissStreakBanner" type="button" title="Ẩn thông báo hôm nay">✕</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function openStreakModal() {
+    const modal = document.getElementById("streakModal");
+    const body = document.getElementById("streakModalBody");
+    if (!modal || !body) return;
+
+    const s = state.streak;
+    const visited = new Set(s.visitedDates || []);
+    const frozen = new Set(s.frozenDates || []);
+    const now = new Date();
+    const todayKey = localDateKey(now);
+
+    // Build 28-day heatmap (last 28 days ending today, oldest -> newest)
+    const cells = [];
+    for (let i = 27; i >= 0; i--) {
+      const d = addDays(now, -i);
+      const key = localDateKey(d);
+      const isToday = key === todayKey;
+      const isVisited = visited.has(key);
+      const isFrozen = frozen.has(key);
+      let cls = "hm-cell";
+      let statusTxt = "Nghỉ";
+      if (isVisited) { cls += " is-done"; statusTxt = "Đã truy cập 🔥"; }
+      else if (isFrozen) { cls += " is-frozen"; statusTxt = "Bảo vệ bằng Khiên 🛡️"; }
+      if (isToday) cls += " is-today";
+      cells.push(`
+        <div class="${cls}" title="${fmtDateVN(key)} — ${statusTxt}">
+          <span class="hm-day mono">${d.getDate()}</span>
+        </div>
+      `);
+    }
+
+    const toFreeze = daysToNextFreeze(s.current);
+    const freezePct = Math.round(((7 - toFreeze) / 7) * 100);
+    const nextM = getNextMilestone(s.current);
+
+    body.innerHTML = `
+      <div class="streak-kpi-grid">
+        <div class="streak-kpi is-fire">
+          <div class="streak-kpi-val mono">🔥 ${s.current}</div>
+          <div class="streak-kpi-lbl">Chuỗi hiện tại</div>
+        </div>
+        <div class="streak-kpi">
+          <div class="streak-kpi-val mono">🏆 ${s.best}</div>
+          <div class="streak-kpi-lbl">Kỷ lục dài nhất</div>
+        </div>
+        <div class="streak-kpi">
+          <div class="streak-kpi-val mono">📅 ${s.totalVisits}</div>
+          <div class="streak-kpi-lbl">Tổng ngày học</div>
+        </div>
+        <div class="streak-kpi is-shield">
+          <div class="streak-kpi-val mono">🛡️ ${s.freezes}/${MAX_FREEZES}</div>
+          <div class="streak-kpi-lbl">Khiên bảo vệ</div>
+        </div>
+      </div>
+
+      <div class="streak-shield-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;">
+          <span>🛡️ Tiến độ nhận Khiên bảo vệ tiếp theo</span>
+          <span class="mono" style="color:var(--moss);">${s.freezes >= MAX_FREEZES ? "Đã đầy kho (3/3)" : `Còn ${toFreeze} ngày`}</span>
+        </div>
+        <div class="progress-track" style="margin-top:8px;">
+          <div class="progress-fill" style="width:${s.freezes >= MAX_FREEZES ? 100 : freezePct}%;"></div>
+        </div>
+        <div style="font-size:0.78rem;color:var(--ink-soft);margin-top:6px;">
+          Mỗi <strong>7 ngày liên tiếp</strong> nhận 1 Khiên (tối đa ${MAX_FREEZES}). Nếu lỡ nghỉ 1 ngày, Khiên tự kích hoạt giữ chuỗi! Mốc tiếp theo: <strong>${nextM} ngày</strong>.
+        </div>
+      </div>
+
+      <div class="streak-hm-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <strong style="font-size:0.9rem;">Lịch quan sát 28 ngày gần nhất</strong>
+          <div class="hm-legend">
+            <span><i class="hm-swatch is-done"></i> Đã vào</span>
+            <span><i class="hm-swatch is-frozen"></i> Khiên</span>
+            <span><i class="hm-swatch"></i> Nghỉ</span>
+          </div>
+        </div>
+        <div class="hm-grid">${cells.join("")}</div>
+      </div>
+    `;
+
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+  }
+
+  function closeStreakModal() {
+    const modal = document.getElementById("streakModal");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
   }
 
   function clearTimer() {
@@ -117,6 +447,8 @@
   function renderSidebar() {
     document.getElementById("navMistakeCount").textContent = Object.keys(state.mistakes).length;
     document.getElementById("navStarCount").textContent = Object.keys(state.starred).length;
+    const topStreak = document.getElementById("topStreakCount");
+    if (topStreak) topStreak.textContent = state.streak ? state.streak.current : 0;
 
     document.querySelectorAll(".nav-pill-btn[data-view]").forEach((btn) => {
       const isHome = btn.dataset.view === "dashboard" && (state.view === "dashboard" || state.view === "subject" || state.view === "runner" || state.view === "review" || state.view === "guide");
@@ -264,6 +596,8 @@
       : `Hôm nay ôn nhẹ 1 đề SWT301, mai tự tin vào phòng thi 🍮`;
 
     root.innerHTML = `
+      ${renderStreakBanner()}
+
       <section class="hero-grid">
         <div class="cozy-card hero-main">
           <div>
@@ -284,22 +618,24 @@
           </div>
         </div>
 
-        <div class="cozy-card firefly-card">
+        <div class="cozy-card firefly-card" id="fireflyStreakCard" style="cursor:pointer;" title="Bấm để xem lịch quan sát 28 ngày">
           <div class="firefly-dots">
             <span class="firefly-dot" style="top:18%;right:16%;animation-delay:0s;"></span>
             <span class="firefly-dot" style="top:46%;right:28%;animation-delay:1.1s;width:6px;height:6px;"></span>
             <span class="firefly-dot" style="bottom:22%;right:12%;animation-delay:2.2s;"></span>
           </div>
           <div class="firefly-head">
-            <span class="badge badge-firefly">✨ Hũ đom đóm ôn thi</span>
-            <span class="mono" style="font-size:0.78rem;color:var(--ink-soft);">${state.history.length}/5 lượt</span>
+            <span class="badge badge-firefly">🔥 Chuỗi học tập</span>
+            <span class="mono" style="font-size:0.78rem;color:var(--ink-soft);">🛡️ ${state.streak.freezes}/${MAX_FREEZES} khiên</span>
           </div>
           <div>
-            <div class="firefly-num mono">${state.history.length} <span style="font-size:0.9rem;font-weight:600;color:var(--ink-soft);">đề đã luyện</span></div>
-            <div style="font-size:0.82rem;color:var(--ink-soft);margin-top:4px;">Mỗi đề hoàn thành thêm 1 ánh đom đóm nhỏ 🌟</div>
+            <div class="firefly-num mono">${state.streak.current} <span style="font-size:0.9rem;font-weight:600;color:var(--ink-soft);">ngày liên tiếp</span></div>
+            <div style="font-size:0.8rem;color:var(--ink-soft);margin-top:3px;">🏆 Kỷ lục ${state.streak.best} ngày · ✨ ${state.history.length} đề đã luyện</div>
           </div>
-          <div class="progress-track">
-            <div class="progress-fill" style="width:${goalPct}%;"></div>
+          ${renderWeekStrip()}
+          <div class="firefly-foot">
+            <span style="font-size:0.78rem;color:var(--ink-soft);">Mục tiêu tuần: ${Math.min(state.history.length, 5)}/5 đề</span>
+            <span style="font-size:0.78rem;font-weight:700;color:var(--moss);">Lịch 28 ngày →</span>
           </div>
         </div>
       </section>
@@ -351,6 +687,21 @@
     };
     document.getElementById("heroMistakeBtn").onclick = () => navigate("mistakes");
     document.getElementById("dashImportBtn").onclick = () => navigate("import");
+    const fireflyCard = document.getElementById("fireflyStreakCard");
+    if (fireflyCard) fireflyCard.onclick = () => openStreakModal();
+    const bannerOpenBtn = document.getElementById("bannerOpenStreakBtn");
+    if (bannerOpenBtn) bannerOpenBtn.onclick = () => openStreakModal();
+    const dismissBtn = document.getElementById("dismissStreakBanner");
+    if (dismissBtn) {
+      dismissBtn.onclick = () => {
+        if (state.streak && state.streak.lastEvent) {
+          state.streak.lastEvent.dismissed = true;
+          saveLS(LS_STREAK, state.streak);
+        }
+        const b = document.getElementById("streakBanner");
+        if (b) b.remove();
+      };
+    }
     root.querySelectorAll("[data-open-subj]").forEach((el) => {
       el.onclick = () => openSubject(el.dataset.openSubj);
     });
@@ -1067,7 +1418,22 @@
   });
   document.getElementById("brandHome").onclick = () => navigate("dashboard");
   document.getElementById("themeToggle").onclick = () => applyTheme(!document.body.classList.contains("dark"));
+  const streakTopBtn = document.getElementById("streakTopBtn");
+  if (streakTopBtn) streakTopBtn.onclick = () => openStreakModal();
+  const streakModalClose = document.getElementById("streakModalClose");
+  if (streakModalClose) streakModalClose.onclick = () => closeStreakModal();
+  const streakModal = document.getElementById("streakModal");
+  if (streakModal) {
+    streakModal.onclick = (e) => { if (e.target === streakModal) closeStreakModal(); };
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeStreakModal();
+  });
 
   applyTheme(loadLS(LS_THEME, "light") === "dark");
+  const streakToastMsg = recordDailyVisit();
   render();
+  if (streakToastMsg) {
+    setTimeout(() => toast(streakToastMsg, 4200), 350);
+  }
 })();

@@ -43,6 +43,10 @@
       </nav>
 
       <div class="topbar-actions">
+        <button id="streakTopBtn" class="streak-pill-btn" type="button" title="Xem chuỗi ngày truy cập &amp; lịch học 28 ngày">
+          <span aria-hidden="true">🔥</span>
+          <span class="mono" id="topStreakCount">1</span>
+        </button>
         <button id="themeToggle" class="icon-btn" title="Đổi giao diện Sáng / Tối">🌙</button>
       </div>
     </div>
@@ -58,6 +62,20 @@
 
   <!-- Toast notification -->
   <div id="toast" class="toast"></div>
+
+  <!-- Streak 28-day Modal -->
+  <div id="streakModal" class="streak-modal-backdrop" aria-hidden="true">
+    <div class="streak-modal" role="dialog" aria-modal="true" aria-labelledby="streakModalTitle">
+      <div class="streak-modal-head">
+        <div>
+          <span class="badge badge-firefly">🔥 Quan sát chuỗi truy cập</span>
+          <h2 id="streakModalTitle" style="margin:8px 0 0;font-size:1.25rem;">Nhật ký giữ lửa của Leon</h2>
+        </div>
+        <button id="streakModalClose" class="icon-btn" type="button" title="Đóng">✕</button>
+      </div>
+      <div id="streakModalBody"></div>
+    </div>
+  </div>
 
   <script src="data/swt301.js"></script>
   <script src="data/pds301m.js"></script>

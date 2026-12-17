@@ -591,6 +591,25 @@ button, input, select, textarea { font-family: inherit; }
 }
 .toast.show { opacity: 1; transform: translateY(0); }
 
+.runner-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.inline-code,
+.exp-box code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--sage-tint);
+  border: 1px solid var(--sage-border);
+  color: var(--ink);
+}
+
 /* ---- DAILY STREAK UI ---- */
 .topbar-actions {
   display: flex;

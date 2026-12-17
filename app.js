@@ -87,10 +87,41 @@
     }[c]));
   }
 
+  function formatRichText(txt, allowEmphasis = false) {
+    const raw = String(txt || "");
+    const tokens = [];
+    const hold = (html) => {
+      const idx = tokens.length;
+      tokens.push(html);
+      return `\u0000CODE${idx}\u0000`;
+    };
+
+    // 1. Escape HTML first so <, >, &, quotes in Python/HTML snippets are always safe
+    let out = esc(raw);
+
+    // 2. Fenced code blocks ```lang?\n...\n```
+    out = out.replace(/```[a-zA-Z0-9_-]*\r?\n([\s\S]*?)```/g, (_, code) =>
+      hold(`<pre class="q-code"><code>${code.replace(/\r?\n$/, "")}</code></pre>`)
+    );
+
+    // 3. Inline code `...`
+    out = out.replace(/`([^`\r\n]+)`/g, (_, code) =>
+      hold(`<code class="inline-code">${code}</code>`)
+    );
+
+    // 4. Optional emphasis for explanations (**bold** and *italic*)
+    if (allowEmphasis) {
+      out = out
+        .replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*([^*\r\n]+?)\*/g, "<em>$1</em>");
+    }
+
+    // 5. Restore protected code tokens
+    return out.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => tokens[Number(i)]);
+  }
+
   function formatExp(txt) {
-    return esc(txt)
-      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-      .replace(/`([^`]+)`/g, "<code>$1</code>");
+    return formatRichText(txt, true);
   }
 
   function renderMedia(q) {
@@ -855,7 +886,7 @@
                   <span class="q-num">Câu ${idx + 1}</span>
                   <button class="btn-ghost" data-gqstar="${idx}" style="margin-left:auto;${isStar ? "border-color:var(--firefly);color:var(--firefly);" : ""}">${isStar ? "⭐ Đã lưu" : "☆ Lưu"}</button>
                 </div>
-                <div class="q-prompt">${esc(q.prompt)}</div>
+                <div class="q-prompt">${formatRichText(q.prompt)}</div>
                 ${renderMedia(q)}
                 <div class="opt-list">
                   ${(q.options || []).map((o) => {
@@ -865,7 +896,7 @@
                       if (isCorrect) cls += " correct";
                       else if (chosen === o.id) cls += " wrong";
                     }
-                    return `<button class="${cls}" data-gqid="${esc(q.id)}" data-goid="${esc(o.id)}"><strong>${esc(o.id)}.</strong> ${esc(o.text)}</button>`;
+                    return `<button class="${cls}" data-gqid="${esc(q.id)}" data-goid="${esc(o.id)}"><strong>${esc(o.id)}.</strong> ${formatRichText(o.text)}</button>`;
                   }).join("")}
                 </div>
                 ${chosen && q.explanation ? `<div class="exp-box">💡 ${formatExp(q.explanation)}</div>` : ""}
@@ -965,7 +996,7 @@
       <div class="runner-bar">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <button class="btn-ghost" id="btnBackSubj">← Thoát</button>
-          <strong>${esc(state.exam.title)}</strong>
+          <h1 class="runner-title">${esc(state.exam.title)}</h1>
           <span class="badge badge-muted">${answeredCount}/${total} câu</span>
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -1010,7 +1041,7 @@
                   <button class="btn-ghost" data-star="${idx}" style="${isStar ? "border-color:#f59e0b;color:#f59e0b;" : ""}">${isStar ? "⭐ Đã lưu" : "☆ Lưu"}</button>
                 </div>
               </div>
-              <div class="q-prompt">${esc(q.prompt)}</div>
+              <div class="q-prompt">${formatRichText(q.prompt)}</div>
               ${renderMedia(q)}
               <div class="opt-list">
                 ${(q.options || []).map((o) => {
@@ -1022,7 +1053,7 @@
                   } else if (chosen === o.id) {
                     cls += " selected";
                   }
-                  return `<button class="${cls}" data-qid="${esc(q.id)}" data-oid="${esc(o.id)}"><strong>${esc(o.id)}.</strong> ${esc(o.text)}</button>`;
+                  return `<button class="${cls}" data-qid="${esc(q.id)}" data-oid="${esc(o.id)}"><strong>${esc(o.id)}.</strong> ${formatRichText(o.text)}</button>`;
                 }).join("")}
               </div>
               ${reveal && q.explanation ? `<div class="exp-box">💡 ${formatExp(q.explanation)}</div>` : ""}
@@ -1079,20 +1110,14 @@
   function renderReview(root) {
     const subj = getSubject(state.subjectId);
     const subjCode = subj ? subj.code : "CUSTOM";
-    const s = state.searchQuery.trim().toLowerCase();
-    const qs = (state.exam.questions || []).filter((q) =>
-      !s ||
-      q.prompt.toLowerCase().includes(s) ||
-      (q.explanation || "").toLowerCase().includes(s) ||
-      (q.options || []).some((o) => o.text.toLowerCase().includes(s))
-    );
+    const allQs = state.exam.questions || [];
 
     root.innerHTML = `
       <div class="page-header">
         <div>
           <button class="btn-ghost" id="btnRevBack" style="margin-bottom:8px;">← Quay lại môn</button>
           <h1 class="page-title">${esc(state.exam.title)}</h1>
-          <p class="page-sub">Chế độ Ôn tập • Đang hiển thị ${qs.length} / ${state.exam.questions.length} câu</p>
+          <p class="page-sub" id="revCount">Chế độ Ôn tập • Đang hiển thị ${allQs.length} / ${allQs.length} câu</p>
         </div>
         <div class="exam-actions">
           <button class="btn" id="btnToggleAns">${state.reviewHideAns ? "👁️ Hiện đáp án" : "🙈 Ẩn đáp án"}</button>
@@ -1105,51 +1130,75 @@
         <input class="input" id="revSearch" type="search" placeholder="Tìm kiếm câu hỏi, đáp án hoặc giải thích..." value="${esc(state.searchQuery)}" />
       </div>
 
-      <div id="revList">
-        ${qs.map((q, idx) => {
-          const isStar = Boolean(state.starred[q.id]);
-          return `
-            <article class="q-card">
-              <div class="q-head">
-                <span class="q-num">Câu ${idx + 1}</span>
-                <button class="btn-ghost" data-rstar="${esc(q.id)}" style="margin-left:auto;${isStar ? "border-color:#f59e0b;color:#f59e0b;" : ""}">${isStar ? "⭐ Đã lưu" : "☆ Lưu câu khó"}</button>
-              </div>
-              <div class="q-prompt">${esc(q.prompt)}</div>
-              ${renderMedia(q)}
-              <div class="opt-list">
-                ${(q.options || []).map((o) => {
-                  const ok = !state.reviewHideAns && (q.correctOptionIds || []).includes(o.id);
-                  return `<div class="opt-btn ${ok ? "correct" : ""}" style="cursor:default;"><strong>${esc(o.id)}.</strong> ${esc(o.text)} ${ok ? "✅" : ""}</div>`;
-                }).join("")}
-              </div>
-              ${!state.reviewHideAns && q.explanation ? `<div class="exp-box">💡 ${formatExp(q.explanation)}</div>` : ""}
-            </article>`;
-        }).join("")}
-      </div>
+      <div id="revList"></div>
     `;
 
+    const countEl = document.getElementById("revCount");
+    const listEl = document.getElementById("revList");
+    const toggleBtn = document.getElementById("btnToggleAns");
+
+    const updateReviewList = () => {
+      const s = state.searchQuery.trim().toLowerCase();
+      const qs = allQs.filter((q) =>
+        !s ||
+        (q.prompt || "").toLowerCase().includes(s) ||
+        (q.vi || "").toLowerCase().includes(s) ||
+        (q.code || "").toLowerCase().includes(s) ||
+        (q.explanation || "").toLowerCase().includes(s) ||
+        (q.options || []).some((o) => (o.text || "").toLowerCase().includes(s))
+      );
+
+      countEl.textContent = `Chế độ Ôn tập • Đang hiển thị ${qs.length} / ${allQs.length} câu`;
+      if (!qs.length) {
+        listEl.innerHTML = `<div class="cozy-card" style="color:var(--ink-soft);text-align:center;padding:28px;">Không tìm thấy câu hỏi nào khớp với "<strong>${esc(state.searchQuery)}</strong>".</div>`;
+        return;
+      }
+
+      listEl.innerHTML = qs.map((q, idx) => {
+        const isStar = Boolean(state.starred[q.id]);
+        return `
+          <article class="q-card">
+            <div class="q-head">
+              <span class="q-num">Câu ${idx + 1}</span>
+              <button class="btn-ghost" data-rstar="${esc(q.id)}" style="margin-left:auto;${isStar ? "border-color:#f59e0b;color:#f59e0b;" : ""}">${isStar ? "⭐ Đã lưu" : "☆ Lưu câu khó"}</button>
+            </div>
+            <div class="q-prompt">${formatRichText(q.prompt)}</div>
+            ${renderMedia(q)}
+            <div class="opt-list">
+              ${(q.options || []).map((o) => {
+                const ok = !state.reviewHideAns && (q.correctOptionIds || []).includes(o.id);
+                return `<div class="opt-btn ${ok ? "correct" : ""}" style="cursor:default;"><strong>${esc(o.id)}.</strong> ${formatRichText(o.text)} ${ok ? "✅" : ""}</div>`;
+              }).join("")}
+            </div>
+            ${!state.reviewHideAns && q.explanation ? `<div class="exp-box">💡 ${formatExp(q.explanation)}</div>` : ""}
+          </article>`;
+      }).join("");
+
+      listEl.querySelectorAll("[data-rstar]").forEach((b) => {
+        b.onclick = () => {
+          const q = allQs.find((x) => x.id === b.dataset.rstar);
+          if (q) toggleStar(q, subjCode);
+          updateReviewList();
+        };
+      });
+    };
+
     document.getElementById("btnRevBack").onclick = () => openSubject(state.subjectId);
-    document.getElementById("btnToggleAns").onclick = () => { state.reviewHideAns = !state.reviewHideAns; render(); };
+    toggleBtn.onclick = () => {
+      state.reviewHideAns = !state.reviewHideAns;
+      toggleBtn.textContent = state.reviewHideAns ? "👁️ Hiện đáp án" : "🙈 Ẩn đáp án";
+      updateReviewList();
+    };
     document.getElementById("btnPrintRev").onclick = () => window.print();
     document.getElementById("btnGoQuiz").onclick = () => startExam(state.subjectId, state.exam, true);
 
     const inp = document.getElementById("revSearch");
     inp.oninput = () => {
       state.searchQuery = inp.value;
-      const pos = inp.selectionStart;
-      render();
-      const nextInp = document.getElementById("revSearch");
-      nextInp.focus();
-      nextInp.setSelectionRange(pos, pos);
+      updateReviewList();
     };
 
-    root.querySelectorAll("[data-rstar]").forEach((b) => {
-      b.onclick = () => {
-        const q = state.exam.questions.find((x) => x.id === b.dataset.rstar);
-        if (q) toggleStar(q, subjCode);
-        render();
-      };
-    });
+    updateReviewList();
   }
 
   function renderSavedCollection(root, type) {
@@ -1177,11 +1226,12 @@
             ${q.subjectCode ? `<span class="badge">${esc(q.subjectCode)}</span>` : ""}
             <button class="btn-ghost" data-del="${esc(q.id)}" style="margin-left:auto;">✓ Đã thuộc / Xóa</button>
           </div>
-          <div class="q-prompt">${esc(q.prompt)}</div>
+          <div class="q-prompt">${formatRichText(q.prompt)}</div>
+          ${renderMedia(q)}
           <div class="opt-list">
             ${(q.options || []).map((o) => {
               const ok = (q.correctOptionIds || []).includes(o.id);
-              return `<div class="opt-btn ${ok ? "correct" : ""}" style="cursor:default;"><strong>${esc(o.id)}.</strong> ${esc(o.text)} ${ok ? "✅" : ""}</div>`;
+              return `<div class="opt-btn ${ok ? "correct" : ""}" style="cursor:default;"><strong>${esc(o.id)}.</strong> ${formatRichText(o.text)} ${ok ? "✅" : ""}</div>`;
             }).join("")}
           </div>
           ${q.explanation ? `<div class="exp-box">💡 ${formatExp(q.explanation)}</div>` : ""}
